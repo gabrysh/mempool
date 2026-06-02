@@ -53,13 +53,16 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
 
       const unconfirmed = history.filter((h) => h.fee).length;
 
+      const scripthash = this.encodeScriptHash(addressInfo.scriptPubKey);
+      const received = await this.$getConfirmedReceived(scripthash, history);
+
       return {
         'address': addressInfo.address,
         'chain_stats': {
-          'funded_txo_count': 0,
-          'funded_txo_sum': balance.confirmed ? balance.confirmed : 0,
+          'funded_txo_count': received.count,
+          'funded_txo_sum': received.sum,
           'spent_txo_count': 0,
-          'spent_txo_sum': balance.confirmed < 0 ? balance.confirmed : 0,
+          'spent_txo_sum': received.sum - (balance.confirmed || 0),
           'tx_count': history.length - unconfirmed,
         },
         'mempool_stats': {
@@ -123,13 +126,15 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
 
       const unconfirmed = history ? history.filter((h) => h.fee).length : 0;
 
+      const received = history ? await this.$getConfirmedReceived(scripthash, history) : { sum: 0, count: 0 };
+
       return {
         'scripthash': scripthash,
         'chain_stats': {
-          'funded_txo_count': 0,
-          'funded_txo_sum': balance.confirmed ? balance.confirmed : 0,
+          'funded_txo_count': received.count,
+          'funded_txo_sum': received.sum,
           'spent_txo_count': 0,
-          'spent_txo_sum': balance.confirmed < 0 ? balance.confirmed : 0,
+          'spent_txo_sum': received.sum - (balance.confirmed || 0),
           'tx_count': (history?.length || 0) - unconfirmed,
         },
         'mempool_stats': {
@@ -252,6 +257,36 @@ class BitcoindElectrsApi extends BitcoinApi implements AbstractBitcoinApi {
         memoryCache.set('Scripthash_getHistory', scriptHash, history, 2);
         return history;
       });
+  }
+
+  /**
+   * Computes the total amount ever received (confirmed) by a scripthash, by
+   * summing every output that pays to it across its whole transaction history.
+   *
+   * Electrum's get_balance only returns the current balance, so iterating the
+   * history is the only way to obtain the "Total received" figure with an
+   * Electrum backend. This is heavier than a plain balance lookup since it
+   * fetches every historical transaction.
+   *
+   * @param scripthash little-endian Electrum scripthash (as produced by encodeScriptHash)
+   * @param history    the scripthash transaction history
+   */
+  private async $getConfirmedReceived(scripthash: string, history: IElectrumApi.ScriptHashHistory[]): Promise<{ sum: number; count: number }> {
+    let sum = 0;
+    let count = 0;
+    for (const item of history) {
+      if (item.height <= 0) {
+        continue; // skip unconfirmed transactions
+      }
+      const tx = await this.$getRawTransaction(item.tx_hash, false, false);
+      for (const vout of tx.vout) {
+        if (vout.scriptpubkey && this.encodeScriptHash(vout.scriptpubkey) === scripthash) {
+          sum += vout.value || 0;
+          count++;
+        }
+      }
+    }
+    return { sum, count };
   }
 
   private encodeScriptHash(scriptPubKey: string): string {
