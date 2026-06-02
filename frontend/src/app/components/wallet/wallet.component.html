@@ -46,7 +46,7 @@
                 </tr>
                 <tr>
                   <td i18n="address.total-received">Total received</td>
-                  <td class="wrap-cell"><app-amount [satoshis]="walletStats.totalReceived"></app-amount></td>
+                  <td class="wrap-cell"><app-amount [satoshis]="walletStats.totalReceived" [noFiat]="true"></app-amount> <span class="fiat"><app-fiat [value]="walletStats.totalReceived"></app-fiat></span></td>
                 </tr>
               </ng-container>
             </tbody>

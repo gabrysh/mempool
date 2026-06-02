@@ -32,7 +32,7 @@
                 }
                 @if (network === 'liquid' || network === 'liquidtestnet') {
                   <tr><ng-container *ngTemplateOutlet="liquidRow"></ng-container></tr>
-                } @else if (!address.electrum) {
+                } @else {
                   <tr><ng-container *ngTemplateOutlet="volumeRow"></ng-container></tr>
                 }
                 <tr><ng-container *ngTemplateOutlet="typeRow"></ng-container></tr>
@@ -58,11 +58,9 @@
                 <tr>
                   @if (network === 'liquid' || network === 'liquidtestnet') {
                     <ng-container *ngTemplateOutlet="liquidRow"></ng-container>
-                  } @else if (!address.electrum) {
-                    <ng-container *ngTemplateOutlet="volumeRow"></ng-container>
                   } @else {
-                    <ng-container *ngTemplateOutlet="emptyTd"></ng-container>
-                  }                  
+                    <ng-container *ngTemplateOutlet="volumeRow"></ng-container>
+                  }
                   <ng-container *ngTemplateOutlet="spacerCell"></ng-container>
                   <ng-container *ngTemplateOutlet="typeRow"></ng-container>
                 </tr>
@@ -302,7 +300,7 @@
 
 <ng-template #volumeRow>
   <td i18n="address.total-received">Total received</td>
-  <td *ngIf="chainStats.funded_txo_sum !== undefined; else confidentialTd" class="wrap-cell"><app-amount [satoshis]="chainStats.totalReceived" [noFiat]="true"></app-amount></td>
+  <td *ngIf="chainStats.funded_txo_sum !== undefined; else confidentialTd" class="wrap-cell"><app-amount [satoshis]="chainStats.totalReceived" [noFiat]="true"></app-amount> <span class="fiat"><app-fiat [value]="chainStats.totalReceived"></app-fiat></span></td>
 </ng-template>
 
 <ng-template #typeRow>
